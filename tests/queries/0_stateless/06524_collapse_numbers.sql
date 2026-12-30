@@ -45,7 +45,7 @@ SELECT s, collapseNumbersPretty(s) FROM VALUES('s String',
 
 SELECT '-- Units, words and names, as described in the documentation';
 SELECT s, collapseNumbers(s) FROM VALUES('s String',
-    '10GB 1.5MiB 10 GB 35ms',
+    '10GB 10 GB 1.5MiB 10TB 100B 10B a1b2 35ms',
     'dead db01 db1 sha256 utf8',
     '1234567 a1b2c3d a1b2c3d4');
 

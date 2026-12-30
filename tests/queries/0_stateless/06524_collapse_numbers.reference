@@ -37,7 +37,7 @@ E1208 15:21:02.748877 62 metric_reporter.go:182	E1208 <TIME> <N> metric_reporter
 2024-12-08 15:22:32.123-10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
 2024/12/08T15:22:32-10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
 -- Units, words and names, as described in the documentation
-10GB 1.5MiB 10 GB 35ms	10GB <N>.5MiB <N> GB <N>ms
+10GB 10 GB 1.5MiB 10TB 100B 10B a1b2 35ms	10GB <N> GB <N>.5MiB <N>TB <N> 10B <N> <N>ms
 dead db01 db1 sha256 utf8	<N> <N> db1 sh<N> utf8
 1234567 a1b2c3d a1b2c3d4	<N> a1b2c3d <N>
 -- Placeholders in the argument, a zero byte and invalid UTF-8

@@ -231,14 +231,16 @@ REGISTER_FUNCTION(CollapseNumbers)
     FunctionDocumentation::Description description = R"(
 Replaces decimal and hexadecimal numbers in a string with the `<N>` placeholder.
 
-Log messages that differ only in numbers, such as durations, sizes, addresses, timestamps and identifiers, become the same string.
+Log messages that differ only in numbers, such as durations, counts, addresses, timestamps and identifiers, usually become the same string.
 Group by it to find the most frequent kinds of messages.
 
-Numbers inside words are kept: `code 200` becomes `code <N>`, but `utf8` does not change.
-A number can have a common prefix or a unit of time: `v1.2` becomes `v<N>.<N>`, `0x1234` becomes `0x<N>`, and `35ms` becomes `<N>ms`.
-A number with another unit directly after it is kept: `10GB` does not change, but `10 GB` becomes `<N> GB`.
+Whether a number is replaced depends on the characters next to it:
 
-A number with the letters from `a` to `f` is replaced only if it has an even number of digits, at least four.
+- After a Latin letter, it is replaced only if the letter is one of `T`, `X`, `h`, `m`, `s`, `v`, `x`. So `v1.2` becomes `v<N>.<N>` and `0x1234` becomes `0x<N>`, but `utf8` does not change.
+- Before a Latin letter, it is replaced only if the letter is one of `T`, `Z`, `h`, `m`, `n`, `s`, `u`. So `35ms` becomes `<N>ms` and `10TB` becomes `<N>TB`, but `10GB` does not change.
+
+The letters from `a` to `f`, in any case, are hexadecimal digits.
+A number with such letters is replaced only if it has an even number of digits, at least four: `a1b2` and `100B` become `<N>`, but `10B` does not change.
 Words and names that look the same are replaced too: `dead` and `db01` become `<N>`, and `sha256` becomes `sh<N>`.
 
 The result is the same as that of the [`collapse_nums`](https://docs.victoriametrics.com/victorialogs/logsql/#collapse_nums-pipe) pipe in VictoriaLogs 1.57.
@@ -286,7 +288,7 @@ then replaces sequences of placeholders that look like well-known values:
 - `<DATETIME>` is a date and a time separated by `T` or a space, with an optional time zone.
 
 Only the shape of a value is checked, so the version `1.2.3.4` becomes `<IP4>`.
-Placeholders that are already in the string count as numbers, so the function can also be applied to the result of `collapseNumbers`.
+`<N>` that is already in the string counts as a number, so the function can also be applied to the result of `collapseNumbers`.
 
 The result is the same as that of the [`collapse_nums prettify`](https://docs.victoriametrics.com/victorialogs/logsql/#collapse_nums-pipe) pipe in VictoriaLogs 1.57.
     )";
