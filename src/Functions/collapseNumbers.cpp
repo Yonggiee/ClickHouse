@@ -236,8 +236,8 @@ Group by it to find the most frequent kinds of messages.
 
 Whether a number is replaced depends on the characters next to it:
 
-- After a Latin letter, it is replaced only if the letter is one of `T`, `X`, `h`, `m`, `s`, `v`, `x`. So `v1.2` becomes `v<N>.<N>` and `0x1234` becomes `0x<N>`, but `utf8` does not change.
-- Before a Latin letter, it is replaced only if the letter is one of `T`, `Z`, `h`, `m`, `n`, `s`, `u`. So `35ms` becomes `<N>ms` and `10TB` becomes `<N>TB`, but `10GB` does not change.
+- After an ASCII letter, it is replaced only if the letter is one of `T`, `X`, `h`, `m`, `s`, `v`, `x`. So `v1.2` becomes `v<N>.<N>` and `0x1234` becomes `0x<N>`, but `utf8` does not change.
+- Before an ASCII letter, it is replaced only if the letter is one of `T`, `Z`, `h`, `m`, `n`, `s`, `u`. So `35ms` becomes `<N>ms` and `10TB` becomes `<N>TB`, but `10GB` does not change.
 
 The letters from `a` to `f`, in any case, are hexadecimal digits.
 A number with such letters is replaced only if it has an even number of digits, at least four: `a1b2` and `100B` become `<N>`, but `10B` does not change.
