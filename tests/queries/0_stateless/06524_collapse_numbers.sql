@@ -1,5 +1,5 @@
--- The strings and the expected patterns are from the tests of the `collapse_nums` pipe of VictoriaLogs:
--- https://github.com/VictoriaMetrics/VictoriaLogs/blob/master/lib/logstorage/pipe_collapse_nums_test.go
+-- The strings and the expected patterns are from the tests of the `collapse_nums` pipe of VictoriaLogs 1.57:
+-- https://github.com/VictoriaMetrics/VictoriaLogs/blob/v1.57.0/lib/logstorage/pipe_collapse_nums_test.go
 
 SELECT '-- collapseNumbers';
 SELECT s, collapseNumbers(s) FROM VALUES('s String',
@@ -43,6 +43,16 @@ SELECT s, collapseNumbersPretty(s) FROM VALUES('s String',
     '2024-12-08 15:22:32.123-10:30 error exporterhelper/queued_retry.go:101',
     '2024/12/08T15:22:32-10:30 error exporterhelper/queued_retry.go:101');
 
+SELECT '-- Units, words and names, as described in the documentation';
+SELECT s, collapseNumbers(s) FROM VALUES('s String',
+    '10GB 1.5MiB 10 GB 35ms',
+    'dead db01 db1 sha256 utf8',
+    '1234567 a1b2c3d a1b2c3d4');
+
+SELECT '-- Placeholders in the argument, a zero byte and invalid UTF-8';
+SELECT collapseNumbersPretty('<N>.<N>.<N>.<N> <DATE> <TIME>'), collapseNumbersPretty(collapseNumbers('10.71.20.32 2024-12-25 10:20:30'));
+SELECT hex(collapseNumbers(unhex('310032FF33')));
+
 SELECT '-- Group messages by pattern';
 SELECT collapseNumbersPretty(message) AS pattern, count() AS messages
 FROM VALUES('message String',
@@ -53,7 +63,7 @@ GROUP BY pattern
 ORDER BY messages DESC;
 
 SELECT '-- Types of the argument';
-SELECT collapseNumbers(toNullable('a 1')), collapseNumbers(NULL), collapseNumbers(materialize('a 1'));
+SELECT collapseNumbers(toNullable('a 1')), collapseNumbers(NULL);
 SELECT collapseNumbers(toLowCardinality('a 1')) AS res, toTypeName(res);
 SELECT collapseNumbers(toFixedString('a 1', 3)); -- { serverError ILLEGAL_COLUMN }
 SELECT collapseNumbersPretty(toFixedString('a 1', 3)); -- { serverError ILLEGAL_COLUMN }

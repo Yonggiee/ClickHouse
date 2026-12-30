@@ -1,6 +1,7 @@
 #include <Columns/ColumnString.h>
 #include <Functions/FunctionFactory.h>
 #include <Functions/FunctionStringToString.h>
+#include <base/defines.h>
 #include <base/types.h>
 
 #include <array>
@@ -18,43 +19,41 @@ namespace ErrorCodes
 namespace
 {
 
-/// The rules below are the ones of the `collapse_nums` pipe of VictoriaLogs, so that both produce the same patterns:
-/// https://github.com/VictoriaMetrics/VictoriaLogs/blob/master/lib/logstorage/pipe_collapse_nums.go
+/// The rules below are the ones of the `collapse_nums` pipe of VictoriaLogs 1.57, so that both produce the same patterns.
+/// Adapted from https://github.com/VictoriaMetrics/VictoriaLogs/blob/v1.57.0/lib/logstorage/pipe_collapse_nums.go
 /// Copyright 2019-2026 VictoriaMetrics, Inc., Apache License 2.0.
 
-enum CharClass : UInt8
-{
-    Digit = 1,
-    HexLetter = 2,
-    HexDigit = Digit | HexLetter,
-    /// A number does not start in the middle of a word, except after some characters: `v1`, `0x1234`, `10T20`, `3h5m6s7`, `id_8`.
-    CanPrecedeNumber = 4,
-    /// A number does not end in the middle of a word, except before some characters: `1s`, `2ms`, `3us`, `4ns`, `5h`, `6T`, `7Z`, `8_`.
-    CanFollowNumber = 8,
-};
+/// Classes of characters, as bit masks.
+constexpr UInt8 DIGIT = 1 << 0;
+constexpr UInt8 HEX_LETTER = 1 << 1;
+constexpr UInt8 HEX_DIGIT = DIGIT | HEX_LETTER;
+/// A number does not start in the middle of a word, except after some characters: `v1`, `0x1234`, `10T20`, `3h5m6s7`, `id_8`.
+constexpr UInt8 CAN_PRECEDE_NUMBER = 1 << 2;
+/// A number does not end in the middle of a word, except before some characters: `1s`, `2ms`, `3us`, `4ns`, `5h`, `6T`, `7Z`, `8_`.
+constexpr UInt8 CAN_FOLLOW_NUMBER = 1 << 3;
 
-constexpr std::array<UInt8, 256> char_classes = []
+constexpr std::array<UInt8, 256> CHAR_CLASSES = []
 {
     std::array<UInt8, 256> res{};
-    res.fill(CanPrecedeNumber | CanFollowNumber);
+    res.fill(CAN_PRECEDE_NUMBER | CAN_FOLLOW_NUMBER);
 
     for (char c : std::string_view("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"))
         res[static_cast<UInt8>(c)] = 0;
     for (char c : std::string_view("0123456789"))
-        res[static_cast<UInt8>(c)] |= Digit;
+        res[static_cast<UInt8>(c)] |= DIGIT;
     for (char c : std::string_view("abcdefABCDEF"))
-        res[static_cast<UInt8>(c)] |= HexLetter;
+        res[static_cast<UInt8>(c)] |= HEX_LETTER;
     for (char c : std::string_view("_TXxvshm"))
-        res[static_cast<UInt8>(c)] |= CanPrecedeNumber;
+        res[static_cast<UInt8>(c)] |= CAN_PRECEDE_NUMBER;
     for (char c : std::string_view("_TZsmhun"))
-        res[static_cast<UInt8>(c)] |= CanFollowNumber;
+        res[static_cast<UInt8>(c)] |= CAN_FOLLOW_NUMBER;
 
     return res;
 }();
 
 UInt8 classOf(char c)
 {
-    return char_classes[static_cast<UInt8>(c)];
+    return CHAR_CLASSES[static_cast<UInt8>(c)];
 }
 
 char * append(char * out, std::string_view s)
@@ -73,7 +72,7 @@ char * collapseNumbers(const char * begin, const char * end, char * out)
 
     while (pos < end)
     {
-        if (!(classOf(*pos) & HexDigit) || (pos > begin && !(classOf(pos[-1]) & CanPrecedeNumber)))
+        if (!(classOf(*pos) & HEX_DIGIT) || (pos > begin && !(classOf(pos[-1]) & CAN_PRECEDE_NUMBER)))
         {
             ++pos;
             continue;
@@ -81,15 +80,15 @@ char * collapseNumbers(const char * begin, const char * end, char * out)
 
         const char * number = pos;
         UInt8 classes = 0;
-        for (; pos < end && (classOf(*pos) & HexDigit); ++pos)
+        for (; pos < end && (classOf(*pos) & HEX_DIGIT); ++pos)
             classes |= classOf(*pos);
 
-        if (pos < end && !(classOf(*pos) & CanFollowNumber))
+        if (pos < end && !(classOf(*pos) & CAN_FOLLOW_NUMBER))
             continue;
 
         /// Hexadecimal numbers usually have an even number of digits, at least four. This keeps words such as `be`, `add` and `faded`.
         const size_t size = pos - number;
-        if ((classes & HexLetter) && (size < 4 || size % 2 != 0))
+        if ((classes & HEX_LETTER) && (size < 4 || size % 2 != 0))
             continue;
 
         out = append(out, {not_copied, number});
@@ -107,6 +106,8 @@ template <typename GetTailSize>
 char * replaceInPlace(
     char * begin, char * end, std::string_view from, std::string_view to, size_t anchor, GetTailSize && get_tail_size)
 {
+    chassert(to.size() <= from.size());
+
     const std::string_view data(begin, end);
     size_t not_copied = 0;
     char * out = begin;
@@ -186,8 +187,8 @@ struct CollapseNumbersImpl
         size_t input_rows_count)
     {
         /// The upper bound of the size of the result, see `collapseNumbers`.
-        res_data.resize(data.size() * 2 + input_rows_count);
-        res_offsets.resize(input_rows_count);
+        res_data.resize_exact(data.size() * 2 + input_rows_count);
+        res_offsets.resize_exact(input_rows_count);
 
         const char * src = reinterpret_cast<const char *>(data.data());
         char * const res_begin = reinterpret_cast<char *>(res_data.data());
@@ -234,12 +235,13 @@ Log messages that differ only in numbers, such as durations, sizes, addresses, t
 Group by it to find the most frequent kinds of messages.
 
 Numbers inside words are kept: `code 200` becomes `code <N>`, but `utf8` does not change.
-A number can have a unit or a common prefix: `35ms` becomes `<N>ms`, `v1.2` becomes `v<N>.<N>`, and `0x1234` becomes `0x<N>`.
+A number can have a common prefix or a unit of time: `v1.2` becomes `v<N>.<N>`, `0x1234` becomes `0x<N>`, and `35ms` becomes `<N>ms`.
+A number with another unit directly after it is kept: `10GB` does not change, but `10 GB` becomes `<N> GB`.
 
 A number with the letters from `a` to `f` is replaced only if it has an even number of digits, at least four.
-Words made only of these letters, such as `dead` or `facade`, look the same and are replaced too, and so is the end of `sha256`, which becomes `sh<N>`.
+Words and names that look the same are replaced too: `dead` and `db01` become `<N>`, and `sha256` becomes `sh<N>`.
 
-The result is the same as that of the [`collapse_nums`](https://docs.victoriametrics.com/victorialogs/logsql/#collapse_nums-pipe) pipe in VictoriaLogs.
+The result is the same as that of the [`collapse_nums`](https://docs.victoriametrics.com/victorialogs/logsql/#collapse_nums-pipe) pipe in VictoriaLogs 1.57.
     )";
     FunctionDocumentation::Syntax syntax = "collapseNumbers(s)";
     FunctionDocumentation::ReturnedValue returned_value = {"Returns the string with numbers replaced with `<N>`.", {"String"}};
@@ -284,8 +286,9 @@ then replaces sequences of placeholders that look like well-known values:
 - `<DATETIME>` is a date and a time separated by `T` or a space, with an optional time zone.
 
 Only the shape of a value is checked, so the version `1.2.3.4` becomes `<IP4>`.
+Placeholders that are already in the string count as numbers, so the function can also be applied to the result of `collapseNumbers`.
 
-The result is the same as that of the [`collapse_nums prettify`](https://docs.victoriametrics.com/victorialogs/logsql/#collapse_nums-pipe) pipe in VictoriaLogs.
+The result is the same as that of the [`collapse_nums prettify`](https://docs.victoriametrics.com/victorialogs/logsql/#collapse_nums-pipe) pipe in VictoriaLogs 1.57.
     )";
     FunctionDocumentation::Syntax syntax_pretty = "collapseNumbersPretty(s)";
     FunctionDocumentation::ReturnedValue returned_value_pretty = {"Returns the string with numbers and well-known values replaced with placeholders.", {"String"}};

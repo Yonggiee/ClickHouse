@@ -36,11 +36,18 @@ E1208 15:21:02.748877 62 metric_reporter.go:182	E1208 <TIME> <N> metric_reporter
 2024-12-08 15:22:32.123+10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
 2024-12-08 15:22:32.123-10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
 2024/12/08T15:22:32-10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+-- Units, words and names, as described in the documentation
+10GB 1.5MiB 10 GB 35ms	10GB <N>.5MiB <N> GB <N>ms
+dead db01 db1 sha256 utf8	<N> <N> db1 sh<N> utf8
+1234567 a1b2c3d a1b2c3d4	<N> a1b2c3d <N>
+-- Placeholders in the argument, a zero byte and invalid UTF-8
+<IP4> <DATETIME>	<IP4> <DATETIME>
+3C4E3E003C4E3EFF3C4E3E
 -- Group messages by pattern
 <IP4> GET /foo <N> took <N>ms	2
 Connection <N> is closed	1
 -- Types of the argument
-a <N>	\N	a <N>
+a <N>	\N
 a <N>	LowCardinality(String)
 -- The result is longer than the argument, in many rows
 2000	0	0
