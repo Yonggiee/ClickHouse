@@ -87,13 +87,8 @@ private:
 
         WriteBufferFromVector<ColumnString::Chars> buf_to(vec_to);
 
-        constexpr size_t max_digits = std::numeric_limits<UInt256>::digits10;
-
         for (size_t i = 0; i < input_rows_count; ++i)
         {
-            if (vec_precision[i] > max_digits)
-                throw DB::Exception(DB::ErrorCodes::CANNOT_PRINT_FLOAT_OR_DOUBLE_NUMBER,
-                                    "Too many fractional digits requested, shall not be more than {}", max_digits);
             format(vec_from[i], buf_to, vec_precision[i]);
             result_offsets[i] = buf_to.count();
         }
@@ -154,7 +149,7 @@ private:
         /// Catch this here to give user a more reasonable error.
         if (precision > 60)
             throw DB::Exception(DB::ErrorCodes::CANNOT_PRINT_FLOAT_OR_DOUBLE_NUMBER,
-                                "Too high precision requested for Float, must not be more than 60, got {}", Int8(precision));
+                                "Too high precision requested for Float, must not be more than 60, got {}", UInt32(precision));
 
         DB::DoubleConverter<false>::BufferType buffer;
         double_conversion::StringBuilder builder{buffer, sizeof(buffer)};
@@ -162,7 +157,7 @@ private:
         const auto result = DB::DoubleConverter<false>::instance().ToFixed(static_cast<double>(value), precision, &builder);
 
         if (!result)
-            throw DB::Exception(DB::ErrorCodes::CANNOT_PRINT_FLOAT_OR_DOUBLE_NUMBER, "Error processing number: {}", value);
+            throw DB::Exception(DB::ErrorCodes::CANNOT_PRINT_FLOAT_OR_DOUBLE_NUMBER, "Error processing number: {}", static_cast<double>(value));
 
         out.write(buffer, builder.position());
     }
@@ -203,6 +198,7 @@ public:
             case TypeIndex::Int128:     return executeType<Int128>(arguments, input_rows_count);
             case TypeIndex::Int256:     return executeType<Int256>(arguments, input_rows_count);
             case TypeIndex::Int512:     return executeType<Int512>(arguments, input_rows_count);
+            case TypeIndex::BFloat16:   return executeType<BFloat16>(arguments, input_rows_count);
             case TypeIndex::Float32:    return executeType<Float32>(arguments, input_rows_count);
             case TypeIndex::Float64:    return executeType<Float64>(arguments, input_rows_count);
             case TypeIndex::Decimal32:  return executeType<Decimal32>(arguments, input_rows_count);
@@ -280,7 +276,7 @@ digits than requested, the result is padded with zeros to achieve the exact numb
 toDecimalString(number, scale)
     )";
     FunctionDocumentation::Arguments arguments = {
-        {"number", "The numeric value to convert to a string. Can be any numeric type (Int, UInt, Float, Decimal).", {"Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64", "Float32", "Float64", "Decimal"}},
+        {"number", "The numeric value to convert to a string. Can be any numeric type (Int, UInt, Float, Decimal).", {"Int8", "Int16", "Int32", "Int64", "UInt8", "UInt16", "UInt32", "UInt64", "BFloat16", "Float32", "Float64", "Decimal"}},
         {"scale", "The number of digits to display in the fractional part. The result will be rounded if necessary.", {"UInt8"}}
     };
     FunctionDocumentation::ReturnedValue returned_value = {"Returns a String representation of the number with exactly the specified number of fractional digits.", {"String"}};
