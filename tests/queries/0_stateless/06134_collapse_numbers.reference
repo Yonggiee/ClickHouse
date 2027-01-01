@@ -1,0 +1,53 @@
+-- collapseNumbers
+	
+foo	foo
+ad	ad
+abc	abc
+deadbeef	<N>
+a b c d e f ad be:eac,dead beef ab	a b c d e f ad be:eac,<N> <N> ab
+ыва	ыва
+0	<N>
+1234567890	<N>
+1foo	1foo
+1 foo	<N> foo
+a1foo2bar34	a1foo2bar34
+a.1Zfoo.2Tbar:34	a.<N>Zfoo.<N>Tbar:<N>
+ЫВА123bar45.78	ЫВА123bar45.<N>
+ЫВА.123.bar.45.78	ЫВА.<N>.bar.<N>.<N>
+1.23.45.67	<N>.<N>.<N>.<N>
+2024-12-25T10:20:30Z foo	<N>-<N>-<N>T<N>:<N>:<N>Z foo
+2024-12-25T10:20:30.123324+05:00 foo	<N>-<N>-<N>T<N>:<N>:<N>.<N>+<N>:<N> foo
+release v1.2.3	release v<N>.<N>.<N>
+2004-10-12T43:23:12Z abc:345	<N>-<N>-<N>T<N>:<N>:<N>Z abc:<N>
+123.43s	<N>.<N>s
+123ms 2us 3h5m6s43ms43μs324ns	<N>ms <N>us <N>h<N>m<N>s<N>ms<N>μs<N>ns
+0x1234 0XFEAD12	0x<N> 0X<N>
+foo123_456_789	foo123_<N>_<N>
+temp_23_175863242537_93_98_ abc 123 test	temp_<N>_<N>_<N>_<N>_ abc <N> test
+ЙЦ123ук	ЙЦ<N>ук
+-- collapseNumbersPretty
+	
+foo	foo
+35.191.193.225:51648 - 2edfed59-3e98-4073-bbb2-28d321ca71a7 - - [2024/12/08 15:21:02] 10.71.20.32 GET /foo 200	<IP4>:<N> - <UUID> - - [<DATETIME>] <IP4> GET /foo <N>
+E1208 15:21:02.748877 62 metric_reporter.go:182	E1208 <TIME> <N> metric_reporter.go:<N>
+2024-12-08T15:22:32.342Z error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+2024-12-08 15:22:32Z error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+2024-12-08 15:22:32,123 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+2024-12-08 15:22:32.123+10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+2024-12-08 15:22:32.123-10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+2024/12/08T15:22:32-10:30 error exporterhelper/queued_retry.go:101	<DATETIME> error exporterhelper/queued_retry.go:<N>
+-- Units, words and names, as described in the documentation
+10GB 10 GB 1.5MiB 10TB 100B 10B a1b2 35ms	10GB <N> GB <N>.5MiB <N>TB <N> 10B <N> <N>ms
+dead db01 db1 sha256 utf8	<N> <N> db1 sh<N> utf8
+1234567 a1b2c3d a1b2c3d4	<N> a1b2c3d <N>
+-- Placeholders in the argument, a zero byte and invalid UTF-8
+<IP4> <DATETIME>	<IP4> <DATETIME>
+3C4E3E003C4E3EFF3C4E3E
+-- Group messages by pattern
+<IP4> GET /foo <N> took <N>ms	2
+Connection <N> is closed	1
+-- Types of the argument
+a <N>	\N
+a <N>	LowCardinality(String)
+-- The result is longer than the argument, in many rows
+2000	0	0
